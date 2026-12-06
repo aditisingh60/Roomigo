@@ -1,0 +1,54 @@
+# Roomigo
+
+Roomigo is a roommate and shared-housing discovery app. The current Phase 1 foundation keeps the existing React screens and visual system while moving authentication and profile persistence to an API.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser[React + Vite client\nReact Query, Router, Tailwind] -->|JSON API + access JWT| API[Express + TypeScript API]
+  Browser -->|httpOnly refresh cookie| API
+  API -->|Mongoose| Mongo[(MongoDB)]
+```
+
+The client keeps access tokens in memory and refresh tokens in an httpOnly cookie. Passwords are hashed with bcrypt before they reach MongoDB. Profile, match, and chat workflows are being migrated in later phases; match and chat currently remain prototype data/state.
+
+## Requirements
+
+- Node.js 20.19+ (or 22.12+)
+- MongoDB 7+ running locally or an accessible MongoDB connection string
+
+## Setup
+
+1. Copy `.env.example` to `.env`.
+2. Replace `ACCESS_TOKEN_SECRET` and `REFRESH_TOKEN_SECRET` with different random values of at least 32 characters.
+3. Set `MONGODB_URI` and `CLIENT_ORIGIN` for your environment.
+4. Install and start both apps:
+
+   ```sh
+   npm install
+   npm run dev
+   ```
+
+The web app runs at `http://localhost:5173`; the API runs at `http://localhost:4000`. The API provides `GET /health/live` for a liveness check. Set `VITE_API_URL` in the client environment only if the API is hosted somewhere other than `http://localhost:4000/api/v1`.
+
+## Phase 1 API
+
+- `POST /api/v1/auth/signup` — create account and start a session
+- `POST /api/v1/auth/login` — verify credentials and start a session
+- `POST /api/v1/auth/refresh` — rotate the refresh cookie and return a short-lived access token
+- `POST /api/v1/auth/logout` — revoke the current refresh session
+- `POST /api/v1/auth/logout-all` — revoke all refresh sessions for the signed-in user
+- `GET /api/v1/auth/me` — return the authenticated account
+- `PATCH /api/v1/me/profile` — update onboarding/profile fields
+
+Auth and profile request bodies are validated with Zod. Refresh sessions are stored as SHA-256 hashes and rotated on refresh. Configure HTTPS in production so refresh cookies are marked secure.
+
+## How to verify Phase 1
+
+```sh
+npm run build --workspace client
+npm run build --workspace server
+```
+
+With MongoDB running, use the Signup page to create an account, refresh the browser to verify the cookie-backed session is restored, sign out, then log in again. Saving onboarding should persist after a reload. There is no seeded demo account; old prototype account data is removed from browser storage during startup.

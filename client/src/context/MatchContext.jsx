@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { initialUsers } from '../data/users';
 
-const MatchContext = createContext();
+const MatchContext = createContext<any>(null);
 
 export const MatchProvider = ({ children }) => {
   const [likedProfiles, setLikedProfiles] = useState(() => {
