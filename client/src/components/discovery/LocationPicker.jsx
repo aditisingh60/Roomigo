@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MapPin, Plus, X } from 'lucide-react';
 import { api } from '../../lib/api';
 
-export default function LocationPicker({ value = [], onChange }) {
+export default function LocationPicker({ value = [], onChange, inputRef, error: validationError = '' }) {
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [error, setError] = useState('');
+  const internalInputRef = useRef(null);
 
   useEffect(() => {
     if (query.trim().length < 2) { setSuggestions([]); setError(''); return; }
@@ -32,12 +33,13 @@ export default function LocationPicker({ value = [], onChange }) {
       </span>)}
     </div>
     <div className="relative">
-      <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search any city, region, or neighborhood worldwide" className="w-full rounded-xl border border-slate-200 bg-[#FAF9F6] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#7056D8]" aria-label="Search preferred locations" />
+      <input ref={inputRef || internalInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search any city, region, or neighborhood worldwide" className={`w-full rounded-xl border bg-[#FAF9F6] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#7056D8] ${validationError ? 'border-rose-400' : 'border-slate-200'}`} aria-label="Search preferred locations" aria-invalid={!!validationError} aria-describedby={validationError ? 'preferred-location-error' : 'preferred-location-help'} />
       {suggestions.length > 0 && <ul className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-xl">
         {suggestions.map((place) => <li key={place.placeId}><button type="button" onClick={() => add(place)} className="flex w-full items-start gap-3 px-4 py-3 text-left text-sm hover:bg-[#F0ECFF]/60"><Plus className="mt-0.5 h-4 w-4 shrink-0 text-[#7056D8]" /><span>{place.label}<small className="block text-slate-500">{place.currency} · {place.country}</small></span></button></li>)}
       </ul>}
-      {error && <p className="mt-2 text-xs text-rose-600">{error}</p>}
+      {validationError && <p id="preferred-location-error" role="alert" className="mt-2 text-sm text-rose-700">{validationError}</p>}
+      {error && <p role="status" className="mt-2 text-xs text-rose-600">{error}</p>}
     </div>
-    <p className="text-xs text-[#656377]">Add up to 10 preferred areas. Budgets use the currency of your first area; no exchange rate is applied.</p>
+    <p id="preferred-location-help" className="text-xs text-[#656377]">Type at least 2 letters, then select a suggestion to add the area. Add up to 10; budgets use the currency of your first area, with no exchange rate applied.</p>
   </div>;
 }

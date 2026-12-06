@@ -33,7 +33,10 @@ const Onboarding = () => {
   const navigate = useNavigate();
 
   const [currentStep, setCurrentStep] = useState(1);
+  const [locationError, setLocationError] = useState('');
+  const [saveError, setSaveError] = useState('');
   const fileInputRef = useRef(null);
+  const locationInputRef = useRef(null);
 
   const handleFileUpload = (e) => {
     const file = e.target.files?.[0];
@@ -107,14 +110,18 @@ const Onboarding = () => {
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!formData.preferredLocations.length) {
-      alert('Add at least one preferred city or neighborhood before continuing.');
+      setLocationError('Search for a city or neighborhood, then choose one of the suggestions to add it.');
+      locationInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      locationInputRef.current?.focus();
       return;
     }
+    setLocationError('');
+    setSaveError('');
     try {
       await updateProfile(formData);
       navigate('/discover');
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Could not save your profile. Please try again.');
+      setSaveError(error instanceof Error ? error.message : 'Could not save your profile. Please try again.');
     }
   };
 
@@ -591,9 +598,11 @@ const Onboarding = () => {
         {/* STEP 4: WORLDWIDE LOCATION AND CURRENCY-AWARE BUDGET */}
         {currentStep === 4 && (
           <div className="space-y-6 animate-fadeIn">
+            {saveError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{saveError}</p>}
             <div>
               <label className="block text-xs font-bold text-[#252333] uppercase tracking-wider mb-2">Preferred cities and neighborhoods</label>
-              <LocationPicker value={formData.preferredLocations} onChange={(locations) => {
+              <LocationPicker inputRef={locationInputRef} error={locationError} value={formData.preferredLocations} onChange={(locations) => {
+                if (locations.length) setLocationError('');
                 const primary = locations[0];
                 setFormData((prev) => ({ ...prev, preferredLocations: locations, ...(primary ? { preferredCity: primary.city || primary.label, preferredLocality: primary.label, currency: primary.currency } : {}) }));
               }} />
