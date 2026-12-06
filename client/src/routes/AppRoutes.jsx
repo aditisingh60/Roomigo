@@ -11,6 +11,7 @@ import Matches from '../pages/Matches';
 import Chat from '../pages/Chat';
 import Profile from '../pages/Profile';
 import ProtectedRoute from '../components/auth/ProtectedRoute';
+import Listings, { NewListing } from '../pages/Listings';
 
 const AppRoutes = () => {
   return (
@@ -34,6 +35,8 @@ const AppRoutes = () => {
             <Route path="/matches" element={<Matches />} />
             <Route path="/chat" element={<Chat />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/spaces" element={<Listings />} />
+            <Route path="/spaces/new" element={<NewListing />} />
           </Route>
         </Route>
 

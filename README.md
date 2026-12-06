@@ -34,6 +34,8 @@ The web app runs at `http://localhost:5173`; the API runs at `http://localhost:4
 
 For place autocomplete set `MAPBOX_ACCESS_TOKEN` in `.env`. The token stays on the server. Leaflet renders maps with OpenStreetMap tiles and visible attribution. Budget values are stored with an ISO currency code based on the selected primary place; no exchange rate is applied.
 
+For listing photo uploads, configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. The API signs a short-lived upload request; images upload directly from the browser to Cloudinary, so the secret never reaches the client.
+
 Phase 3 compatibility weights are lifestyle 40%, budget overlap 25%, distance 20%, and move-in date closeness 15%. Missing dimensions are omitted and remaining weights renormalized. Budgets are compared only in the same currency. A match is stored only after each account has liked the other.
 
 ## Phase 1 API
@@ -50,6 +52,9 @@ Phase 3 compatibility weights are lifestyle 40%, budget overlap 25%, distance 20
 - `POST /api/v1/discovery/likes/:userId` — persist a like and create a match only if the other person liked back
 - `GET /api/v1/discovery/likes` and `GET /api/v1/discovery/matches` — current account's likes and mutual matches
 - `DELETE /api/v1/discovery/matches/:matchId` — unmatch
+- `GET/POST /api/v1/listings` — search available homes / publish a listing
+- `GET /api/v1/listings/saved`, `POST/DELETE /api/v1/listings/:listingId/save`, and `POST /api/v1/listings/:listingId/report`
+- `POST /api/v1/uploads/cloudinary/signature` — authorize a signed listing photo upload
 
 Auth and profile request bodies are validated with Zod. Refresh sessions are stored as SHA-256 hashes and rotated on refresh. Configure HTTPS in production so refresh cookies are marked secure.
 
