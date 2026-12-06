@@ -11,6 +11,7 @@ const profileSchema = z.object({
   smoking: z.string().max(80).optional(), drinking: z.string().max(80).optional(), sleepSchedule: z.string().max(80).optional(), cleanliness: z.string().max(80).optional(), pets: z.string().max(100).optional(),
   bhk: z.string().max(40).optional(), bedroomType: z.string().max(80).optional(), bathroomType: z.string().max(80).optional(), furnishing: z.string().max(80).optional(),
   preferredCity: z.string().max(120).optional(), preferredLocality: z.string().max(200).optional(), minBudget: z.coerce.number().nonnegative().optional(), maxBudget: z.coerce.number().nonnegative().optional(), currency: z.string().length(3).optional(), moveInDate: z.string().max(20).optional(),
+  preferredLocations: z.array(z.object({ placeId: z.string().max(200), label: z.string().min(1).max(200), city: z.string().max(120).optional(), region: z.string().max(120).optional(), country: z.string().max(120).optional(), currency: z.string().length(3), coordinates: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]) }).strict()).max(10).optional(),
 }).strict();
 
 profileRouter.patch('/', requireAuth, async (req: AuthRequest, res, next) => {
@@ -21,6 +22,13 @@ profileRouter.patch('/', requireAuth, async (req: AuthRequest, res, next) => {
     if (!user) return res.status(404).json({ message: 'Account not found.' });
     if (updates.name) user.name = updates.name;
     user.profile = { ...(user.profile ?? {}), ...updates } as any;
+    if (updates.preferredLocations?.length) {
+      const primary = updates.preferredLocations[0]!;
+      user.profile.location = { type: 'Point', coordinates: primary.coordinates } as any;
+      user.profile.preferredCity = primary.city || primary.label;
+      user.profile.preferredLocality = primary.label;
+      user.profile.currency = primary.currency;
+    }
     if (updates.name || updates.bio || updates.preferredCity || updates.minBudget !== undefined || updates.maxBudget !== undefined) user.onboardingCompleted = true;
     await user.save();
     return res.json({ user: { id: user.id, name: user.name, email: user.email, onboardingCompleted: user.onboardingCompleted, profile: user.profile } });

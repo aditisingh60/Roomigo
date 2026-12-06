@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import { MatchProvider } from './context/MatchContext';
 import { ChatProvider } from './context/ChatContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import 'leaflet/dist/leaflet.css';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
 

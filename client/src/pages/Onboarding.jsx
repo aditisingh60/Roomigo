@@ -13,10 +13,11 @@ import {
   Briefcase,
   GraduationCap,
   Calendar,
-  IndianRupee,
+  Coins,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/common/Button';
+import LocationPicker from '../components/discovery/LocationPicker';
 
 const AVATAR_PRESETS = [
   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
@@ -78,6 +79,8 @@ const Onboarding = () => {
     // Step 4: Location & Budget in INR
     preferredCity: currentUser?.profile?.preferredCity || 'Bengaluru',
     preferredLocality: currentUser?.profile?.preferredLocality || 'Koramangala, Bengaluru',
+    preferredLocations: currentUser?.profile?.preferredLocations || [],
+    currency: currentUser?.profile?.currency || 'INR',
     minBudget: currentUser?.profile?.minBudget || 12000,
     maxBudget: currentUser?.profile?.maxBudget || 22000,
     moveInDate: currentUser?.profile?.moveInDate || '2026-12-01',
@@ -103,6 +106,10 @@ const Onboarding = () => {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+    if (!formData.preferredLocations.length) {
+      alert('Add at least one preferred city or neighborhood before continuing.');
+      return;
+    }
     try {
       await updateProfile(formData);
       navigate('/discover');
@@ -581,38 +588,15 @@ const Onboarding = () => {
           </div>
         )}
 
-        {/* STEP 4: LOCATION AND BUDGET IN INR */}
+        {/* STEP 4: WORLDWIDE LOCATION AND CURRENCY-AWARE BUDGET */}
         {currentStep === 4 && (
           <div className="space-y-6 animate-fadeIn">
             <div>
-              <label className="block text-xs font-bold text-[#252333] uppercase tracking-wider mb-1.5">
-                Preferred City
-              </label>
-              <div className="relative">
-                <MapPin className="w-4 h-4 text-[#7056D8] absolute left-3.5 top-3.5" />
-                <input
-                  type="text"
-                  required
-                  value={formData.preferredCity}
-                  onChange={(e) => updateField('preferredCity', e.target.value)}
-                  placeholder="Bengaluru, Karnataka"
-                  className="w-full pl-10 pr-4 py-2.5 bg-[#FAF9F6] border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7056D8]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[#252333] uppercase tracking-wider mb-1.5">
-                Preferred Localities / Areas
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.preferredLocality}
-                onChange={(e) => updateField('preferredLocality', e.target.value)}
-                placeholder="Koramangala, Indiranagar, HSR Layout, Bellandur..."
-                className="w-full px-4 py-2.5 bg-[#FAF9F6] border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#7056D8]"
-              />
+              <label className="block text-xs font-bold text-[#252333] uppercase tracking-wider mb-2">Preferred cities and neighborhoods</label>
+              <LocationPicker value={formData.preferredLocations} onChange={(locations) => {
+                const primary = locations[0];
+                setFormData((prev) => ({ ...prev, preferredLocations: locations, ...(primary ? { preferredCity: primary.city || primary.label, preferredLocality: primary.label, currency: primary.currency } : {}) }));
+              }} />
             </div>
 
             {/* Monthly Rent Budget in INR */}
@@ -622,14 +606,14 @@ const Onboarding = () => {
                   Monthly Rent Budget Range
                 </label>
                 <span className="text-xs font-bold text-[#7056D8]">
-                  ₹{formData.minBudget.toLocaleString('en-IN')} – ₹{formData.maxBudget.toLocaleString('en-IN')} / mo
+                  {new Intl.NumberFormat(undefined, { style: 'currency', currency: formData.currency, maximumFractionDigits: 0 }).format(formData.minBudget)} – {new Intl.NumberFormat(undefined, { style: 'currency', currency: formData.currency, maximumFractionDigits: 0 }).format(formData.maxBudget)} / mo
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <span className="text-xs text-[#656377] block mb-1">Min Budget (₹)</span>
+                  <span className="text-xs text-[#656377] block mb-1">Min Budget ({formData.currency})</span>
                   <div className="relative">
-                    <IndianRupee className="w-4 h-4 text-[#656377] absolute left-3.5 top-3.5" />
+                    <Coins className="w-4 h-4 text-[#656377] absolute left-3.5 top-3.5" />
                     <input
                       type="number"
                       step="1000"
@@ -641,9 +625,9 @@ const Onboarding = () => {
                 </div>
 
                 <div>
-                  <span className="text-xs text-[#656377] block mb-1">Max Budget (₹)</span>
+                  <span className="text-xs text-[#656377] block mb-1">Max Budget ({formData.currency})</span>
                   <div className="relative">
-                    <IndianRupee className="w-4 h-4 text-[#656377] absolute left-3.5 top-3.5" />
+                    <Coins className="w-4 h-4 text-[#656377] absolute left-3.5 top-3.5" />
                     <input
                       type="number"
                       step="1000"

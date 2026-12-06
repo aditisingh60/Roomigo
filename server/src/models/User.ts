@@ -12,6 +12,8 @@ const profileSchema = new Schema({
   smoking: String, drinking: String, sleepSchedule: String, cleanliness: String, pets: String,
   bhk: String, bedroomType: String, bathroomType: String, furnishing: String,
   preferredCity: String, preferredLocality: String, minBudget: Number, maxBudget: Number, currency: { type: String, default: 'INR' }, moveInDate: String,
+  preferredLocations: [{ placeId: String, label: String, city: String, region: String, country: String, currency: String, coordinates: { type: [Number], default: undefined } }],
+  location: { type: { type: String, enum: ['Point'] }, coordinates: { type: [Number] } },
 }, { _id: false, strict: true });
 
 const userSchema = new Schema({
@@ -23,6 +25,8 @@ const userSchema = new Schema({
   profile: { type: profileSchema, default: () => ({}) },
   refreshSessions: { type: [refreshSessionSchema], default: [] },
 }, { timestamps: true, versionKey: false });
+
+userSchema.index({ 'profile.location': '2dsphere' });
 
 export type UserDocument = mongoose.InferSchemaType<typeof userSchema> & mongoose.Document;
 export const User = mongoose.model('User', userSchema);

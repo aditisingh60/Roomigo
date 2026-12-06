@@ -32,6 +32,8 @@ The client keeps access tokens in memory and refresh tokens in an httpOnly cooki
 
 The web app runs at `http://localhost:5173`; the API runs at `http://localhost:4000`. The API provides `GET /health/live` for a liveness check. Set `VITE_API_URL` in the client environment only if the API is hosted somewhere other than `http://localhost:4000/api/v1`.
 
+For place autocomplete set `MAPBOX_ACCESS_TOKEN` in `.env`. The token stays on the server. Leaflet renders maps with OpenStreetMap tiles and visible attribution. Budget values are stored with an ISO currency code based on the selected primary place; no exchange rate is applied.
+
 ## Phase 1 API
 
 - `POST /api/v1/auth/signup` — create account and start a session
@@ -41,6 +43,8 @@ The web app runs at `http://localhost:5173`; the API runs at `http://localhost:4
 - `POST /api/v1/auth/logout-all` — revoke all refresh sessions for the signed-in user
 - `GET /api/v1/auth/me` — return the authenticated account
 - `PATCH /api/v1/me/profile` — update onboarding/profile fields
+- `GET /api/v1/places/autocomplete?q=...` — worldwide place suggestions
+- `GET /api/v1/discovery/roommates?longitude=...&latitude=...&radiusKm=25` — nearby profiles with pagination
 
 Auth and profile request bodies are validated with Zod. Refresh sessions are stored as SHA-256 hashes and rotated on refresh. Configure HTTPS in production so refresh cookies are marked secure.
 
