@@ -34,6 +34,8 @@ The web app runs at `http://localhost:5173`; the API runs at `http://localhost:4
 
 For place autocomplete set `MAPBOX_ACCESS_TOKEN` in `.env`. The token stays on the server. Leaflet renders maps with OpenStreetMap tiles and visible attribution. Budget values are stored with an ISO currency code based on the selected primary place; no exchange rate is applied.
 
+Phase 3 compatibility weights are lifestyle 40%, budget overlap 25%, distance 20%, and move-in date closeness 15%. Missing dimensions are omitted and remaining weights renormalized. Budgets are compared only in the same currency. A match is stored only after each account has liked the other.
+
 ## Phase 1 API
 
 - `POST /api/v1/auth/signup` — create account and start a session
@@ -45,6 +47,9 @@ For place autocomplete set `MAPBOX_ACCESS_TOKEN` in `.env`. The token stays on t
 - `PATCH /api/v1/me/profile` — update onboarding/profile fields
 - `GET /api/v1/places/autocomplete?q=...` — worldwide place suggestions
 - `GET /api/v1/discovery/roommates?longitude=...&latitude=...&radiusKm=25` — nearby profiles with pagination
+- `POST /api/v1/discovery/likes/:userId` — persist a like and create a match only if the other person liked back
+- `GET /api/v1/discovery/likes` and `GET /api/v1/discovery/matches` — current account's likes and mutual matches
+- `DELETE /api/v1/discovery/matches/:matchId` — unmatch
 
 Auth and profile request bodies are validated with Zod. Refresh sessions are stored as SHA-256 hashes and rotated on refresh. Configure HTTPS in production so refresh cookies are marked secure.
 
@@ -53,6 +58,7 @@ Auth and profile request bodies are validated with Zod. Refresh sessions are sto
 ```sh
 npm run build --workspace client
 npm run build --workspace server
+npm run test --workspace server
 ```
 
 With MongoDB running, use the Signup page to create an account, refresh the browser to verify the cookie-backed session is restored, sign out, then log in again. Saving onboarding should persist after a reload. There is no seeded demo account; old prototype account data is removed from browser storage during startup.

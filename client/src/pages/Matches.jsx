@@ -145,7 +145,7 @@ const Matches = () => {
           <div>
             <h1 className="font-serif text-3xl font-normal text-[#232B20]">Your Connections</h1>
             <p className="text-xs sm:text-sm text-[#616E5E]">
-              Flatmates you liked and mutual connections across India
+              Flatmates you liked and mutual connections near your preferred areas
             </p>
           </div>
         </div>
