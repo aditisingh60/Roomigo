@@ -34,7 +34,7 @@ The web app runs at `http://localhost:5173`; the API runs at `http://localhost:4
 
 Use the Signup page to create the first account in MongoDB, then sign in with it. The prototype’s demo credentials were not carried into the backend. The API loads the root `.env` when started from the `server` workspace.
 
-For place autocomplete set `MAPBOX_ACCESS_TOKEN` in `.env`. The token stays on the server. Leaflet renders maps with OpenStreetMap tiles and visible attribution. Budget values are stored with an ISO currency code based on the selected primary place; no exchange rate is applied.
+Place autocomplete works locally without a key using Photon/OpenStreetMap search. Keep requests reasonable; the public Photon instance is for development and does not guarantee availability. For production, set `MAPBOX_ACCESS_TOKEN` in `.env`; the token stays on the server. Leaflet renders maps with OpenStreetMap tiles and visible attribution. Budget values are stored with an ISO currency code based on the selected primary place; no exchange rate is applied.
 
 For listing photo uploads, configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. The API signs a short-lived upload request; images upload directly from the browser to Cloudinary, so the secret never reaches the client.
 

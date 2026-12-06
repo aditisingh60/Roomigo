@@ -15,7 +15,7 @@ export default function LocationPicker({ value = [], onChange, inputRef, error: 
       api.get(`/places/autocomplete?q=${encodeURIComponent(query.trim())}`)
         .then((result) => { if (active) { setSuggestions(result.features ?? []); setError(''); } })
         .catch((cause) => { if (active) setError(cause.message); });
-    }, 300);
+    }, 600);
     return () => { active = false; clearTimeout(timer); };
   }, [query]);
 
@@ -40,6 +40,6 @@ export default function LocationPicker({ value = [], onChange, inputRef, error: 
       {validationError && <p id="preferred-location-error" role="alert" className="mt-2 text-sm text-rose-700">{validationError}</p>}
       {error && <p role="status" className="mt-2 text-xs text-rose-600">{error}</p>}
     </div>
-    <p id="preferred-location-help" className="text-xs text-[#656377]">Type at least 2 letters, then select a suggestion to add the area. Add up to 10; budgets use the currency of your first area, with no exchange rate applied.</p>
+    <p id="preferred-location-help" className="text-xs text-[#656377]">Type at least 2 letters, then select a suggestion to add the area. Add up to 10; budgets use the currency of your first area, with no exchange rate applied. Search results © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap contributors</a>.</p>
   </div>;
 }
