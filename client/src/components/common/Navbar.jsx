@@ -103,6 +103,9 @@ const Navbar = () => {
           <div className="hidden lg:flex items-center justify-end gap-5 flex-1">
             {isAuthenticated ? (
               <div className="flex items-center gap-2">
+                <NavLink to="/spaces" className={loggedInLinkClass}>
+                  <span>Spaces</span>
+                </NavLink>
                 <NavLink to="/discover" className={loggedInLinkClass}>
                   <Compass className="w-3.5 h-3.5" />
                   <span>Discover</span>

@@ -10,6 +10,8 @@ import { authRouter } from './routes/auth.js';
 import { profileRouter } from './routes/profile.js';
 import { placesRouter } from './routes/places.js';
 import { discoveryRouter } from './routes/discovery.js';
+import { listingsRouter } from './routes/listings.js';
+import { uploadsRouter } from './routes/uploads.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -23,6 +25,8 @@ app.use('/api/v1/auth', rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHe
 app.use('/api/v1/me/profile', profileRouter);
 app.use('/api/v1/places', rateLimit({ windowMs: 60_000, limit: 60 }), placesRouter);
 app.use('/api/v1/discovery', rateLimit({ windowMs: 60_000, limit: 120 }), discoveryRouter);
+app.use('/api/v1/listings', rateLimit({ windowMs: 60_000, limit: 120 }), listingsRouter);
+app.use('/api/v1/uploads', rateLimit({ windowMs: 60_000, limit: 30 }), uploadsRouter);
 app.use((_req, res) => res.status(404).json({ message: 'Route not found.' }));
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if (error instanceof ZodError) return res.status(400).json({ message: error.issues[0]?.message ?? 'Invalid request.' });
