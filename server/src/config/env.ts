@@ -8,6 +8,7 @@ const envSchema = z.object({
   CLIENT_ORIGIN: z.string().url().default('http://localhost:5173'),
   ACCESS_TOKEN_SECRET: z.string().min(32),
   REFRESH_TOKEN_SECRET: z.string().min(32),
+  MAPBOX_ACCESS_TOKEN: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);

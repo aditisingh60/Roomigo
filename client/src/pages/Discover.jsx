@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Sparkles,
   SlidersHorizontal,
@@ -11,9 +12,11 @@ import SwipeCard from '../components/cards/SwipeCard';
 import FilterDrawer from '../components/discovery/FilterDrawer';
 import MatchModal from '../components/discovery/MatchModal';
 import Button from '../components/common/Button';
-import { initialUsers } from '../data/users';
 import { useAuth } from '../context/AuthContext';
 import { useMatch } from '../context/MatchContext';
+import { api } from '../lib/api';
+import NearbyMap from '../components/discovery/NearbyMap';
+import { Link } from 'react-router-dom';
 
 const Discover = () => {
   const { currentUser } = useAuth();
@@ -21,6 +24,7 @@ const Discover = () => {
     likedProfiles,
     passedProfileIds,
     likeProfile,
+    likeError,
     passProfile,
     resetPassedProfiles,
     currentMatch,
@@ -28,6 +32,20 @@ const Discover = () => {
   } = useMatch();
 
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [view, setView] = useState('list');
+  const [radiusKm, setRadiusKm] = useState(25);
+  const preferredPlace = currentUser?.profile?.preferredLocations?.[0];
+  const coordinates = preferredPlace?.coordinates || currentUser?.profile?.location?.coordinates;
+  const nearbyQuery = useQuery({
+    queryKey: ['roommates', coordinates, radiusKm],
+    enabled: Array.isArray(coordinates) && coordinates.length === 2,
+    queryFn: () => api.get(`/discovery/roommates?longitude=${coordinates[0]}&latitude=${coordinates[1]}&radiusKm=${radiusKm}&limit=50`),
+  });
+  const serverCandidates = (nearbyQuery.data?.items || []).map((item) => {
+    const p = item.profile || {};
+    const image = p.profilePic || '';
+    return { id: item.id, name: item.name, age: p.age, gender: p.gender, occupationType: p.occupationType, institution: p.institution, occupation: p.occupation, bio: p.bio, images: image ? [image] : [], image, lifestyle: { smoking: p.smoking, drinking: p.drinking, sleepSchedule: p.sleepSchedule, cleanliness: p.cleanliness, pets: p.pets }, roomPreferences: { bhk: p.bhk, bedroomType: p.bedroomType, bathroomType: p.bathroomType, furnishing: p.furnishing }, locationBudget: { preferredCity: p.preferredCity, preferredLocality: p.preferredLocality, minBudget: p.minBudget, maxBudget: p.maxBudget, currency: p.currency || 'INR' }, location: p.preferredLocality || p.preferredCity || '', budget: `${p.currency || 'INR'} ${Number(p.minBudget || 0).toLocaleString()}–${Number(p.maxBudget || 0).toLocaleString()}`, tags: [], compatibilityScore: item.compatibilityScore || 0, coordinates: p.location?.coordinates };
+  });
 
   // Filters state with INR default values
   const [filters, setFilters] = useState({
@@ -56,43 +74,11 @@ const Discover = () => {
     });
   };
 
-  // Compatibility Calculation Engine tailored for Indian cities & INR budgets
-  const calculateCompatibility = (userProfile, candidate) => {
-    if (!userProfile) return candidate.compatibilityScore || 90;
-
-    let score = 50;
-
-    // 1. Location match (+20)
-    const userCity = (userProfile.preferredCity || '').toLowerCase();
-    const candidateCity = (candidate.locationBudget?.preferredCity || candidate.location || '').toLowerCase();
-    if (userCity && candidateCity.includes(userCity)) {
-      score += 20;
-    }
-
-    // 2. Budget compatibility (+15) with INR tolerance (within ₹5,000)
-    const userMax = userProfile.maxBudget || 22000;
-    const candMax = candidate.locationBudget?.maxBudget || 20000;
-    if (Math.abs(userMax - candMax) <= 5000) {
-      score += 15;
-    }
-
-    // 3. Room preference (+15)
-    if (userProfile.bhk === candidate.roomPreferences?.bhk) score += 8;
-    if (userProfile.bedroomType === candidate.roomPreferences?.bedroomType) score += 7;
-
-    // 4. Lifestyle alignment (+15)
-    if (userProfile.smoking === candidate.lifestyle?.smoking) score += 5;
-    if (userProfile.sleepSchedule === candidate.lifestyle?.sleepSchedule) score += 5;
-    if (userProfile.cleanliness === candidate.lifestyle?.cleanliness) score += 5;
-
-    return Math.min(score, 99);
-  };
-
   // Filtered and sorted candidate pool
   const eligibleCandidates = useMemo(() => {
     const userProfile = currentUser?.profile;
 
-    return initialUsers
+    return serverCandidates
       // Do not allow users to swipe on their own profile
       .filter((u) => u.id !== currentUser?.id)
       // Avoid showing already-passed profiles repeatedly
@@ -120,8 +106,9 @@ const Discover = () => {
         }
 
         // Budget filter (INR)
-        const candMaxBudget = u.locationBudget?.maxBudget || 22000;
-        if (candMaxBudget > filters.maxBudget) return false;
+        const sameCurrency = (u.locationBudget?.currency || 'INR') === (userProfile?.currency || 'INR');
+        const candMaxBudget = u.locationBudget?.maxBudget;
+        if (sameCurrency && candMaxBudget !== undefined && candMaxBudget > filters.maxBudget) return false;
 
         // Smoking filter
         if (filters.smoking === 'Non-smoker' && u.lifestyle?.smoking !== 'No') return false;
@@ -137,13 +124,9 @@ const Discover = () => {
 
         return true;
       })
-      // Calculate dynamic compatibility score and sort highest first
-      .map((u) => ({
-        ...u,
-        compatibilityScore: calculateCompatibility(userProfile, u),
-      }))
+      // Server-provided score uses persisted profile data and is not recalculated in the browser.
       .sort((a, b) => b.compatibilityScore - a.compatibilityScore);
-  }, [currentUser, passedProfileIds, likedProfiles, filters]);
+  }, [currentUser, passedProfileIds, likedProfiles, filters, serverCandidates]);
 
   const handleSwipe = (direction, candidate) => {
     if (!candidate) return;
@@ -196,7 +179,9 @@ const Discover = () => {
         </div>
 
         {/* Filter Trigger Button */}
-        <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <button onClick={() => setView((current) => current === 'list' ? 'map' : 'list')} className="rounded-full border border-[#556852]/30 px-4 py-2.5 text-xs font-medium text-[#232B20]">{view === 'list' ? 'Map view' : 'List view'}</button>
+            <select value={radiusKm} onChange={(e) => setRadiusKm(Number(e.target.value))} aria-label="Search radius" className="rounded-full border border-[#556852]/30 bg-[#FAF6EE] px-3 py-2.5 text-xs"><option value={10}>10 km</option><option value={25}>25 km</option><option value={50}>50 km</option><option value={100}>100 km</option></select>
           <button
             onClick={() => setIsFilterOpen(true)}
             className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FAF6EE] border border-[#556852]/30 shadow-sm text-xs uppercase tracking-widest font-medium text-[#232B20] hover:bg-[#556852] hover:text-[#FAF6EE] transition-all cursor-pointer"
@@ -214,7 +199,8 @@ const Discover = () => {
 
       {/* Main Swipe Playground */}
       <div className="flex flex-col items-center justify-center pt-2 pb-8">
-        {eligibleCandidates.length > 0 ? (
+        {likeError && <p role="alert" className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{likeError}</p>}
+        {!coordinates ? <div className="rounded-2xl border border-[#556852]/20 bg-white p-8 text-center text-sm text-[#616E5E]">Add a preferred place to find roommates nearby. <Link className="ml-1 font-semibold text-[#7056D8] underline" to="/onboarding">Update location preferences</Link></div> : nearbyQuery.isLoading ? <div className="p-10 text-sm text-[#616E5E]">Finding people near your preferred area…</div> : nearbyQuery.isError ? <div className="p-8 text-sm text-rose-700">{nearbyQuery.error.message}</div> : view === 'map' ? <div className="w-full max-w-4xl"><NearbyMap center={coordinates} profiles={nearbyQuery.data?.items || []} /></div> : eligibleCandidates.length > 0 ? (
           <div className="w-full max-w-sm sm:max-w-md flex flex-col items-center space-y-6">
             <div className="relative w-full h-[540px] sm:h-[580px]">
               {eligibleCandidates.slice(0, 3).map((candidate, idx) => {

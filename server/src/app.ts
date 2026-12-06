@@ -8,6 +8,8 @@ import { ZodError } from 'zod';
 import { env } from './config/env.js';
 import { authRouter } from './routes/auth.js';
 import { profileRouter } from './routes/profile.js';
+import { placesRouter } from './routes/places.js';
+import { discoveryRouter } from './routes/discovery.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -19,6 +21,8 @@ app.use(cookieParser());
 app.get('/health/live', (_req, res) => res.json({ status: 'ok' }));
 app.use('/api/v1/auth', rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false }), authRouter);
 app.use('/api/v1/me/profile', profileRouter);
+app.use('/api/v1/places', rateLimit({ windowMs: 60_000, limit: 60 }), placesRouter);
+app.use('/api/v1/discovery', rateLimit({ windowMs: 60_000, limit: 120 }), discoveryRouter);
 app.use((_req, res) => res.status(404).json({ message: 'Route not found.' }));
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if (error instanceof ZodError) return res.status(400).json({ message: error.issues[0]?.message ?? 'Invalid request.' });

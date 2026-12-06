@@ -1,130 +1,75 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { initialUsers } from '../data/users';
+import React, { createContext, useContext, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from './AuthContext';
+import { api } from '../lib/api';
 
-const MatchContext = createContext<any>(null);
+const MatchContext = createContext(null);
 
-export const MatchProvider = ({ children }) => {
-  const [likedProfiles, setLikedProfiles] = useState(() => {
-    try {
-      const saved = localStorage.getItem('roomigo_liked_profiles');
-      if (saved !== null) return JSON.parse(saved);
-    } catch (e) {
-      console.error('Failed to load liked profiles from localStorage', e);
-    }
-    // Seed default liked profiles on first launch
-    return initialUsers.slice(0, 3);
-  });
+function presentProfile(item, matchId) {
+  const profile = item.profile || {};
+  const image = profile.profilePic || '';
+  return {
+    id: item.id, matchId, name: item.name, age: profile.age, gender: profile.gender,
+    occupationType: profile.occupationType, institution: profile.institution, occupation: profile.occupation, bio: profile.bio,
+    images: image ? [image] : [], image,
+    lifestyle: { smoking: profile.smoking, drinking: profile.drinking, sleepSchedule: profile.sleepSchedule, cleanliness: profile.cleanliness, pets: profile.pets },
+    roomPreferences: { bhk: profile.bhk, bedroomType: profile.bedroomType, bathroomType: profile.bathroomType, furnishing: profile.furnishing },
+    locationBudget: { preferredCity: profile.preferredCity, preferredLocality: profile.preferredLocality, minBudget: profile.minBudget, maxBudget: profile.maxBudget, currency: profile.currency || 'INR' },
+    location: profile.preferredLocality || profile.preferredCity || '',
+    budget: `${profile.currency || 'INR'} ${Number(profile.minBudget || 0).toLocaleString()}–${Number(profile.maxBudget || 0).toLocaleString()}`,
+    compatibilityScore: item.compatibilityScore || 0,
+  };
+}
 
-  const [passedProfileIds, setPassedProfileIds] = useState(() => {
-    try {
-      const saved = localStorage.getItem('roomigo_passed_ids');
-      if (saved !== null) return JSON.parse(saved);
-    } catch (e) {
-      console.error('Failed to load passed profile IDs from localStorage', e);
-    }
-    return [];
-  });
-
-  const [matches, setMatches] = useState(() => {
-    try {
-      const saved = localStorage.getItem('roomigo_matches');
-      if (saved !== null) return JSON.parse(saved);
-    } catch (e) {
-      console.error('Failed to load matches from localStorage', e);
-    }
-    // Seed default matches on first launch
-    return initialUsers.filter((u) => u.compatibilityScore >= 92).slice(0, 2);
-  });
-
-  // Modal state when a mutual match happens
+export function MatchProvider({ children }) {
+  const { currentUser, isAuthenticated, isLoading } = useAuth();
+  const queryClient = useQueryClient();
+  const [passedProfileIds, setPassedProfileIds] = useState([]);
   const [currentMatch, setCurrentMatch] = useState(null);
+  const enabled = isAuthenticated && !isLoading;
+  const matchesQuery = useQuery({ queryKey: ['matches'], queryFn: () => api.get('/discovery/matches'), enabled });
+  const likesQuery = useQuery({ queryKey: ['likes'], queryFn: () => api.get('/discovery/likes'), enabled });
+  const matches = useMemo(() => (matchesQuery.data?.items || []).flatMap((match) => match.users.filter((user) => user.id !== currentUser?.id).map((user) => presentProfile(user, match.id))), [matchesQuery.data, currentUser?.id]);
+  const likedProfiles = useMemo(() => (likesQuery.data?.items || []).map((user) => presentProfile(user)), [likesQuery.data]);
 
-  // Sync state to localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem('roomigo_liked_profiles', JSON.stringify(likedProfiles));
-      localStorage.setItem('roomigo_passed_ids', JSON.stringify(passedProfileIds));
-      localStorage.setItem('roomigo_matches', JSON.stringify(matches));
-    } catch (e) {
-      console.error('Failed to sync match state to localStorage', e);
-    }
-  }, [likedProfiles, passedProfileIds, matches]);
+  const likeMutation = useMutation({
+    mutationFn: (profileId) => api.post(`/discovery/likes/${profileId}`),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['likes'] });
+      queryClient.invalidateQueries({ queryKey: ['roommates'] });
+      if (result.matched) {
+        queryClient.invalidateQueries({ queryKey: ['matches'] });
+        const other = result.match.users.find((user) => user.id !== currentUser?.id);
+        if (other) setCurrentMatch(presentProfile(other, result.match.id));
+      }
+    },
+  });
 
-  const likeProfile = (profile, currentUser) => {
-    if (!profile) return;
-
-    // Add to liked profiles if not already added
-    if (!likedProfiles.some((p) => p.id === profile.id)) {
-      setLikedProfiles((prev) => [...prev, profile]);
-    }
-
-    // Simulate Bumble mutual match:
-    // If compatibility score >= 90% or profile has matched tag, trigger mutual match!
-    const isMutualMatch =
-      profile.compatibilityScore >= 90 ||
-      profile.id === 'u1' ||
-      profile.id === 'u2' ||
-      profile.id === 'u3' ||
-      Math.random() > 0.35;
-
-    if (isMutualMatch && !matches.some((m) => m.id === profile.id)) {
-      setMatches((prev) => [...prev, profile]);
-      setCurrentMatch(profile);
-    }
+  const likeProfile = (profile) => profile?.id ? likeMutation.mutateAsync(profile.id) : Promise.resolve();
+  const removeMatch = async (profileId) => {
+    const match = (matchesQuery.data?.items || []).find((entry) => entry.users.some((user) => user.id === profileId));
+    if (!match) return;
+    await api.delete(`/discovery/matches/${match.id}`);
+    queryClient.invalidateQueries({ queryKey: ['matches'] });
   };
-
-  const removeMatch = (profileId) => {
-    if (!profileId) return;
-    setMatches((prev) => prev.filter((m) => m.id !== profileId));
+  const removeLikedProfile = async (profileId) => {
+    await api.delete(`/discovery/likes/${profileId}`);
+    queryClient.invalidateQueries({ queryKey: ['likes'] });
+    queryClient.invalidateQueries({ queryKey: ['roommates'] });
   };
+  const passProfile = (profileId) => setPassedProfileIds((previous) => previous.includes(profileId) ? previous : [...previous, profileId]);
+  const resetPassedProfiles = () => setPassedProfileIds([]);
+  const clearCurrentMatch = () => setCurrentMatch(null);
 
-  const removeLikedProfile = (profileId) => {
-    if (!profileId) return;
-    setLikedProfiles((prev) => prev.filter((p) => p.id !== profileId));
-  };
+  return <MatchContext.Provider value={{ matches, likedProfiles, passedProfileIds, currentMatch, likeProfile, likeError: likeMutation.error?.message, removeMatch, removeLikedProfile, passProfile, resetPassedProfiles, clearCurrentMatch, isLoading: matchesQuery.isLoading || likesQuery.isLoading }}>
+    {children}
+  </MatchContext.Provider>;
+}
 
-  const passProfile = (profileId) => {
-    if (!profileId) return;
-    setPassedProfileIds((prev) =>
-      prev.includes(profileId) ? prev : [...prev, profileId]
-    );
-  };
-
-  const resetPassedProfiles = () => {
-    setPassedProfileIds([]);
-    localStorage.removeItem('roomigo_passed_ids');
-  };
-
-  const clearCurrentMatch = () => {
-    setCurrentMatch(null);
-  };
-
-  return (
-    <MatchContext.Provider
-      value={{
-        likedProfiles,
-        passedProfileIds,
-        matches,
-        currentMatch,
-        likeProfile,
-        removeMatch,
-        removeLikedProfile,
-        passProfile,
-        resetPassedProfiles,
-        clearCurrentMatch,
-      }}
-    >
-      {children}
-    </MatchContext.Provider>
-  );
-};
-
-export const useMatch = () => {
+export function useMatch() {
   const context = useContext(MatchContext);
-  if (!context) {
-    throw new Error('useMatch must be used within a MatchProvider');
-  }
+  if (!context) throw new Error('useMatch must be used within a MatchProvider');
   return context;
-};
+}
 
 export default MatchContext;
