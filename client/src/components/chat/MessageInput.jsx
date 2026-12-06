@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Smile, Sparkles } from 'lucide-react';
+import { Send, Smile, Sparkles, Paperclip } from 'lucide-react';
+import { api } from '../../lib/api';
 
 const COMMON_EMOJIS = ['👋', '😊', '✨', '🏠', '☕', '🎉', '👍', '❤️', '🛋️', '📍', '🔑', '🪴', '🙌', '🌿'];
 
@@ -10,11 +11,14 @@ const QUICK_PROMPTS = [
   'Do you prefer filter coffee or chai? ☕',
 ];
 
-const MessageInput = ({ onSendMessage, disabled = false }) => {
+const MessageInput = ({ onSendMessage, onSendImage, onTyping, disabled = false }) => {
   const [text, setText] = useState('');
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const inputRef = useRef(null);
   const pickerRef = useRef(null);
+  const typingTimer = useRef(null);
+  const imageRef = useRef(null);
+  const [uploading, setUploading] = useState(false);
 
   // Close emoji picker when clicking outside
   useEffect(() => {
@@ -30,7 +34,8 @@ const MessageInput = ({ onSendMessage, disabled = false }) => {
   const handleSend = (e) => {
     if (e) e.preventDefault();
     if (!text.trim() || disabled) return;
-    onSendMessage(text);
+    Promise.resolve(onSendMessage(text)).catch((error) => window.alert(error.message));
+    onTyping?.(false);
     setText('');
     setShowEmojiPicker(false);
   };
@@ -45,6 +50,19 @@ const MessageInput = ({ onSendMessage, disabled = false }) => {
   const addEmoji = (emoji) => {
     setText((prev) => prev + emoji);
     if (inputRef.current) inputRef.current.focus();
+  };
+
+  const uploadImage = async (event) => {
+    const file = event.target.files?.[0]; if (!file) return;
+    setUploading(true);
+    try {
+      if (!file.type.startsWith('image/') || file.size > 10 * 1024 * 1024) throw new Error('Choose an image under 10 MB.');
+      const signature = await api.post('/uploads/cloudinary/signature', { folder: 'roomigo/chat' });
+      const body = new FormData(); body.append('file', file); body.append('api_key', signature.apiKey); body.append('timestamp', String(signature.timestamp)); body.append('folder', signature.folder); body.append('signature', signature.signature);
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`, { method: 'POST', body }); const result = await response.json();
+      if (!response.ok) throw new Error(result.error?.message || 'Image upload failed.');
+      await onSendImage?.(result.secure_url);
+    } catch (error) { window.alert(error.message); } finally { setUploading(false); event.target.value = ''; }
   };
 
   return (
@@ -91,7 +109,9 @@ const MessageInput = ({ onSendMessage, disabled = false }) => {
       )}
 
       {/* Main Input Form */}
+      <input ref={imageRef} type="file" accept="image/*" onChange={uploadImage} className="hidden" />
       <form onSubmit={handleSend} className="flex items-center gap-2">
+        <button type="button" aria-label="Share image" disabled={uploading || disabled} onClick={() => imageRef.current?.click()} className="rounded-full p-2 text-[#556852] hover:bg-[#EBF1EA] disabled:opacity-50"><Paperclip className="h-4 w-4"/></button>
         {/* Emoji Button */}
         <button
           type="button"
@@ -108,7 +128,7 @@ const MessageInput = ({ onSendMessage, disabled = false }) => {
             ref={inputRef}
             type="text"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => { setText(e.target.value); onTyping?.(true); clearTimeout(typingTimer.current); typingTimer.current = setTimeout(() => onTyping?.(false), 700); }}
             onKeyDown={handleKeyDown}
             disabled={disabled}
             placeholder="Type your message..."

@@ -12,9 +12,6 @@ import ChatSidebar from '../components/chat/ChatSidebar';
 import ChatWindow from '../components/chat/ChatWindow';
 import Button from '../components/common/Button';
 import { useChat } from '../context/ChatContext';
-import { useMatch } from '../context/MatchContext';
-import { useAuth } from '../context/AuthContext';
-import { initialUsers } from '../data/users';
 
 const Chat = () => {
   const {
@@ -24,10 +21,11 @@ const Chat = () => {
     isTyping,
     selectConversation,
     sendMessage,
+    setTyping,
+    isLoading,
+    error,
   } = useChat();
 
-  const { matches, likeProfile } = useMatch();
-  const { currentUser } = useAuth();
   const location = useLocation();
 
   // Mobile navigation state: track if mobile user is viewing chat window or sidebar
@@ -35,7 +33,10 @@ const Chat = () => {
 
   // If redirected from Matches with participantId, auto-select that conversation
   useEffect(() => {
-    if (location.state?.participantId) {
+    if (location.state?.conversationId) {
+      const targetConv = conversations.find((c) => c.id === location.state.conversationId);
+      if (targetConv) { selectConversation(targetConv.id); setMobileViewingChat(true); }
+    } else if (location.state?.participantId) {
       const targetConv = conversations.find(
         (c) => c.participantId === location.state.participantId
       );
@@ -52,18 +53,12 @@ const Chat = () => {
     setMobileViewingChat(true);
   };
 
-  // Quick helper to simulate a match if user visits /chat before swiping on Discover
-  const handleSimulateMatch = () => {
-    const candidate = initialUsers[0]; // Ananya Sharma
-    likeProfile(candidate, currentUser);
-  };
-
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
       {/* Container Frame styled to match serene website aesthetic */}
       <div className="bg-[#FAF6EE] rounded-[32px] border border-[#556852]/20 shadow-xl overflow-hidden h-[82vh] min-h-[600px] flex">
         {/* CONDITION 1: Friendly Empty State when User Has No Matches */}
-        {conversations.length === 0 ? (
+        {error ? <p role="alert" className="m-auto text-sm text-rose-700">{error}</p> : isLoading ? <p className="m-auto text-sm text-[#616E5E]">Loading conversations…</p> : conversations.length === 0 ? (
           <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-6 max-w-md mx-auto">
             <div className="relative">
               <div className="w-20 h-20 rounded-3xl bg-[#EBF1EA] text-[#556852] flex items-center justify-center shadow-md border border-[#556852]/20">
@@ -96,14 +91,6 @@ const Chat = () => {
                 </Button>
               </Link>
 
-              {/* Instant match simulator button for testing convenience */}
-              <button
-                type="button"
-                onClick={handleSimulateMatch}
-                className="text-xs text-[#556852] hover:text-[#232B20] underline transition-colors cursor-pointer"
-              >
-                Instant Match with Demo Profile
-              </button>
             </div>
           </div>
         ) : (
@@ -134,6 +121,8 @@ const Chat = () => {
                   conversation={activeConversation}
                   isTyping={isTyping}
                   onSendMessage={sendMessage}
+                  onSendImage={(conversationId, imageUrl) => sendMessage(conversationId, '', imageUrl)}
+                  onTyping={(typing) => setTyping(activeConversation.id, typing)}
                   onBack={() => setMobileViewingChat(false)}
                   isMobileView={mobileViewingChat}
                 />

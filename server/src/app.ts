@@ -5,19 +5,20 @@ import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import { pinoHttp } from 'pino-http';
 import { ZodError } from 'zod';
-import { env } from './config/env.js';
+import { clientOrigins, env } from './config/env.js';
 import { authRouter } from './routes/auth.js';
 import { profileRouter } from './routes/profile.js';
 import { placesRouter } from './routes/places.js';
 import { discoveryRouter } from './routes/discovery.js';
 import { listingsRouter } from './routes/listings.js';
 import { uploadsRouter } from './routes/uploads.js';
+import { chatRouter } from './routes/chat.js';
 
 export const app = express();
 app.disable('x-powered-by');
 app.use(pinoHttp());
 app.use(helmet());
-app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
+app.use(cors({ origin: clientOrigins, credentials: true }));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 app.get('/health/live', (_req, res) => res.json({ status: 'ok' }));
@@ -27,6 +28,7 @@ app.use('/api/v1/places', rateLimit({ windowMs: 60_000, limit: 60 }), placesRout
 app.use('/api/v1/discovery', rateLimit({ windowMs: 60_000, limit: 120 }), discoveryRouter);
 app.use('/api/v1/listings', rateLimit({ windowMs: 60_000, limit: 120 }), listingsRouter);
 app.use('/api/v1/uploads', rateLimit({ windowMs: 60_000, limit: 30 }), uploadsRouter);
+app.use('/api/v1/chat', rateLimit({ windowMs: 60_000, limit: 180 }), chatRouter);
 app.use((_req, res) => res.status(404).json({ message: 'Route not found.' }));
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if (error instanceof ZodError) return res.status(400).json({ message: error.issues[0]?.message ?? 'Invalid request.' });
