@@ -32,6 +32,8 @@ The client keeps access tokens in memory and refresh tokens in an httpOnly cooki
 
 The web app runs at `http://localhost:5173`; the API runs at `http://localhost:4000`. The API provides `GET /health/live` for a liveness check. Set `VITE_API_URL` in the client environment only if the API is hosted somewhere other than `http://localhost:4000/api/v1`.
 
+Use the Signup page to create the first account in MongoDB, then sign in with it. The prototype’s demo credentials were not carried into the backend. The API loads the root `.env` when started from the `server` workspace.
+
 For place autocomplete set `MAPBOX_ACCESS_TOKEN` in `.env`. The token stays on the server. Leaflet renders maps with OpenStreetMap tiles and visible attribution. Budget values are stored with an ISO currency code based on the selected primary place; no exchange rate is applied.
 
 For listing photo uploads, configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. The API signs a short-lived upload request; images upload directly from the browser to Cloudinary, so the secret never reaches the client.
@@ -55,6 +57,10 @@ Phase 3 compatibility weights are lifestyle 40%, budget overlap 25%, distance 20
 - `GET/POST /api/v1/listings` — search available homes / publish a listing
 - `GET /api/v1/listings/saved`, `POST/DELETE /api/v1/listings/:listingId/save`, and `POST /api/v1/listings/:listingId/report`
 - `POST /api/v1/uploads/cloudinary/signature` — authorize a signed listing photo upload
+- `GET /api/v1/chat/conversations` and `GET /api/v1/chat/conversations/:id/messages` — persisted direct/group chats
+- `POST /api/v1/chat/groups` — start a 2–4 person listing group with active mutual matches
+- Socket.io events: `message:send`, `message:new`, `typing:update`, `message:read`, and `presence:update`
+- `POST /api/v1/chat/conversations/:id/shortlist`, `PATCH /api/v1/chat/shortlists/:id`, and `POST /api/v1/chat/shortlists/:id/confirm` — viewings, full rent splits, and group move-in confirmation
 
 Auth and profile request bodies are validated with Zod. Refresh sessions are stored as SHA-256 hashes and rotated on refresh. Configure HTTPS in production so refresh cookies are marked secure.
 

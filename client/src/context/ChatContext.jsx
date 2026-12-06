@@ -1,251 +1,78 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { initialConversations } from '../data/messages';
-import { useMatch } from './MatchContext';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { io } from 'socket.io-client';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from './AuthContext';
+import { api, getAccessToken } from '../lib/api';
 
 const ChatContext = createContext(null);
+const API_ORIGIN = (import.meta.env.VITE_API_URL || `http://${window.location.hostname}:4000/api/v1`).replace(/\/api\/v1$/, '');
 
-// Helper to format current time like "10:45 AM"
-const formatCurrentTime = () => {
-  const now = new Date();
-  return now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-};
+export function ChatProvider({ children }) {
+  const { currentUser, isAuthenticated } = useAuth();
+  const queryClient = useQueryClient();
+  const [activeConversationId, setActiveConversationId] = useState(null);
+  const [socket, setSocket] = useState(null);
+  const [typingUsers, setTypingUsers] = useState([]);
+  const [presence, setPresence] = useState({});
+  const conversationsQuery = useQuery({ queryKey: ['conversations'], queryFn: () => api.get('/chat/conversations'), enabled: isAuthenticated, refetchInterval: false });
+  const conversations = useMemo(() => (conversationsQuery.data?.items || []).map((item) => ({ ...item, participantId: item.participant?.id, participant: { ...item.participant, isOnline: !!presence[item.participant?.id], lastSeen: presence[item.participant?.id] ? 'Online' : 'Offline' }, messages: [] })), [conversationsQuery.data, presence]);
+  const activeConversation = conversations.find((item) => item.id === activeConversationId) || null;
+  const messagesQuery = useQuery({ queryKey: ['messages', activeConversationId], queryFn: () => api.get(`/chat/conversations/${activeConversationId}/messages`), enabled: !!activeConversationId && isAuthenticated });
+  const messages = (messagesQuery.data?.items || []).map((message) => ({ ...message, senderId: message.senderId === currentUser?.id ? 'current_user' : message.senderId, timestamp: new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), status: message.senderId === currentUser?.id ? (message.readBy?.length > 1 ? 'read' : 'sent') : 'delivered' }));
 
-export const ChatProvider = ({ children }) => {
-  const { matches } = useMatch();
-
-  // Load conversations from localStorage or initialize with seed conversations
-  const [conversations, setConversations] = useState(() => {
-    try {
-      const saved = localStorage.getItem('roomigo_conversations_v2');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.error('Failed to parse conversations from localStorage', e);
-    }
-    return initialConversations;
-  });
-
-  const [activeConversationId, setActiveConversationId] = useState(() => {
-    return initialConversations.length > 0 ? initialConversations[0].id : null;
-  });
-
-  // Typing indicator simulation state (holds participantId or null)
-  const [isTyping, setIsTyping] = useState(false);
-
-  // Sync to localStorage
   useEffect(() => {
-    try {
-      localStorage.setItem('roomigo_conversations_v2', JSON.stringify(conversations));
-    } catch (e) {
-      console.error('Failed to save conversations to localStorage', e);
-    }
-  }, [conversations]);
-
-  // MATCH INTEGRATION:
-  // Automatically create a conversation whenever a new mutual match occurs in MatchContext!
-  useEffect(() => {
-    if (!matches || matches.length === 0) return;
-
-    setConversations((prev) => {
-      let updated = [...prev];
-      let hasChanges = false;
-
-      matches.forEach((matchedUser) => {
-        const convId = `conv_${matchedUser.id}`;
-        const exists = updated.some((c) => c.id === convId || c.participantId === matchedUser.id);
-
-        if (!exists) {
-          hasChanges = true;
-          const newConversation = {
-            id: convId,
-            participantId: matchedUser.id,
-            participant: {
-              id: matchedUser.id,
-              name: matchedUser.name,
-              age: matchedUser.age,
-              gender: matchedUser.gender || 'Unknown',
-              occupation: matchedUser.occupation || matchedUser.occupationType,
-              institution: matchedUser.institution || '',
-              location: matchedUser.location || matchedUser.locationBudget?.preferredLocality || 'Bengaluru',
-              image: matchedUser.image || (matchedUser.images && matchedUser.images[0]),
-              bio: matchedUser.bio || 'Excited to find a compatible flatmate!',
-              lifestyle: matchedUser.lifestyle || {},
-              roomPreferences: matchedUser.roomPreferences || {},
-              locationBudget: matchedUser.locationBudget || {},
-              isOnline: true,
-              lastSeen: 'Online',
-            },
-            lastMessageText: `Hey! We're a mutual match on Roomigo 🎉 Excited to connect!`,
-            lastMessageTime: formatCurrentTime(),
-            unreadCount: 1,
-            messages: [
-              {
-                id: `msg_${Date.now()}`,
-                senderId: matchedUser.id,
-                text: `Hey! We matched on Roomigo 🎉 I saw our lifestyle preferences align really well. Are you looking for a place in ${matchedUser.location || 'Bengaluru'}?`,
-                timestamp: formatCurrentTime(),
-                date: 'Today',
-                isMe: false,
-                status: 'delivered',
-              },
-            ],
-          };
-
-          updated = [newConversation, ...updated];
-        }
-      });
-
-      return hasChanges ? updated : prev;
+    const token = getAccessToken();
+    if (!isAuthenticated || !token) return;
+    const client = io(API_ORIGIN, { auth: { token }, transports: ['websocket', 'polling'] });
+    setSocket(client);
+    client.on('message:new', (message) => {
+      queryClient.setQueryData(['messages', message.conversationId], (previous) => ({ items: [...(previous?.items || []).filter((item) => item.id !== message.id), message] }));
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
     });
-  }, [matches]);
+    client.on('typing:update', ({ userId, typing }) => setTypingUsers((previous) => typing ? [...new Set([...previous, userId])] : previous.filter((id) => id !== userId)));
+    client.on('presence:update', ({ userId, online }) => setPresence((previous) => ({ ...previous, [userId]: online })));
+    client.on('message:read', ({ conversationId }) => queryClient.invalidateQueries({ queryKey: ['messages', conversationId] }));
+    return () => { client.disconnect(); setSocket(null); };
+  }, [isAuthenticated, currentUser?.id, queryClient]);
 
-  // Mark conversation messages as read
+  useEffect(() => { if (socket && activeConversationId) socket.emit('conversation:join', { conversationId: activeConversationId }); }, [socket, activeConversationId]);
+  useEffect(() => {
+    if (!socket || !activeConversationId) return;
+    const messageIds = (messagesQuery.data?.items || []).filter((message) => message.senderId !== currentUser?.id).map((message) => message.id);
+    if (messageIds.length) socket.emit('message:read', { conversationId: activeConversationId, messageIds });
+  }, [socket, activeConversationId, messagesQuery.data, currentUser?.id]);
+
+  const selectConversation = (conversationId) => { setActiveConversationId(conversationId); };
+  const sendMessage = (conversationId, text, imageUrl) => new Promise((resolve, reject) => {
+    if (!socket?.connected) { reject(new Error('Chat server is offline.')); return; }
+    socket.emit('message:send', { conversationId, text, imageUrl }, (result) => result?.error ? reject(new Error(result.error)) : resolve(result?.message));
+  });
+  const setTyping = (conversationId, typing) => socket?.emit('typing:update', { conversationId, typing });
   const markAsRead = (conversationId) => {
-    setConversations((prev) =>
-      prev.map((c) => (c.id === conversationId ? { ...c, unreadCount: 0 } : c))
-    );
+    const ids = (messagesQuery.data?.items || []).filter((message) => message.senderId !== currentUser?.id).map((message) => message.id);
+    if (ids.length) socket?.emit('message:read', { conversationId, messageIds: ids });
   };
-
-  // Select conversation and mark as read
-  const selectConversation = (conversationId) => {
-    setActiveConversationId(conversationId);
-    markAsRead(conversationId);
+  const createGroupConversation = async (listingId, participantIds) => {
+    const result = await api.post('/chat/groups', { listingId, participantIds });
+    await queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    setActiveConversationId(result.conversation.id);
+    return result.conversation;
   };
+  const getShortlist = (conversationId) => api.get(`/chat/conversations/${conversationId}/shortlist`);
+  const createShortlist = (conversationId) => api.post(`/chat/conversations/${conversationId}/shortlist`);
+  const updateShortlist = (shortlistId, values) => api.patch(`/chat/shortlists/${shortlistId}`, values);
+  const confirmMoveIn = (shortlistId) => api.post(`/chat/shortlists/${shortlistId}/confirm`);
+  const removeConversation = (participantId) => queryClient.invalidateQueries({ queryKey: ['conversations'], refetchType: 'active' });
 
-  // SEND MESSAGE & SIMULATE REALISTIC BIDIRECTIONAL REPLY
-  const sendMessage = (conversationId, messageText) => {
-    if (!messageText.trim()) return;
+  const active = activeConversation ? { ...activeConversation, messages: activeConversationId === activeConversation.id ? messages : [] } : null;
+  const value = { conversations, activeConversationId, activeConversation: active, isTyping: typingUsers.some((id) => id !== currentUser?.id), isLoading: conversationsQuery.isLoading, error: conversationsQuery.error?.message, selectConversation, sendMessage, setTyping, markAsRead, removeConversation, createGroupConversation, getShortlist, createShortlist, updateShortlist, confirmMoveIn };
+  return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
+}
 
-    const time = formatCurrentTime();
-    const newMessage = {
-      id: `msg_${Date.now()}`,
-      senderId: 'me',
-      text: messageText.trim(),
-      timestamp: time,
-      date: 'Today',
-      isMe: true,
-      status: 'sent',
-    };
-
-    // Update conversation state with sent message
-    setConversations((prev) =>
-      prev.map((conv) => {
-        if (conv.id === conversationId) {
-          return {
-            ...conv,
-            lastMessageText: messageText.trim(),
-            lastMessageTime: time,
-            messages: [...conv.messages, newMessage],
-          };
-        }
-        return conv;
-      })
-    );
-
-    // Update status to 'delivered' shortly after
-    setTimeout(() => {
-      setConversations((prev) =>
-        prev.map((conv) => {
-          if (conv.id === conversationId) {
-            return {
-              ...conv,
-              messages: conv.messages.map((m) =>
-                m.id === newMessage.id ? { ...m, status: 'delivered' } : m
-              ),
-            };
-          }
-          return conv;
-        })
-      );
-    }, 400);
-
-    // SIMULATE AUTOMATED REPLY AFTER 1.5s
-    const activeConv = conversations.find((c) => c.id === conversationId);
-
-    setTimeout(() => {
-      setIsTyping(true);
-    }, 900);
-
-    setTimeout(() => {
-      setIsTyping(false);
-
-      // Contextual replies with Indian origin context
-      let replyText = `That sounds awesome! I'm really excited about sharing a space. When can we check out some flats? 😊`;
-      const lower = messageText.toLowerCase();
-
-      if (lower.includes('coffee') || lower.includes('chai') || lower.includes('meet') || lower.includes('call')) {
-        replyText = `I'd love to! Saturday afternoon works great for filter coffee in Koramangala or a quick call. What time suits you? ☕`;
-      } else if (lower.includes('rent') || lower.includes('budget') || lower.includes('price')) {
-        replyText = `That budget fits really well with the 2 BHK listings around HSR and Koramangala! 🏠`;
-      } else if (lower.includes('when') || lower.includes('move') || lower.includes('date')) {
-        replyText = `I'm aiming for the 1st of next month, but I can be flexible by a week or two!`;
-      } else if (lower.includes('pet') || lower.includes('dog') || lower.includes('cat')) {
-        replyText = `I love pets! Having a pet around makes the flat feel like home 🐾`;
-      }
-
-      const replyTime = formatCurrentTime();
-      const replyMessage = {
-        id: `msg_${Date.now() + 1}`,
-        senderId: activeConv?.participantId || 'partner',
-        text: replyText,
-        timestamp: replyTime,
-        date: 'Today',
-        isMe: false,
-        status: 'delivered',
-      };
-
-      setConversations((prev) =>
-        prev.map((conv) => {
-          if (conv.id === conversationId) {
-            return {
-              ...conv,
-              lastMessageText: replyText,
-              lastMessageTime: replyTime,
-              unreadCount: activeConversationId === conversationId ? 0 : (conv.unreadCount || 0) + 1,
-              messages: [...conv.messages, replyMessage],
-            };
-          }
-          return conv;
-        })
-      );
-    }, 2400);
-  };
-
-  // Remove conversation when user unmatches
-  const removeConversation = (participantId) => {
-    setConversations((prev) =>
-      prev.filter(
-        (c) => c.participantId !== participantId && c.id !== `conv_${participantId}`
-      )
-    );
-    setActiveConversationId((prev) =>
-      prev === `conv_${participantId}` ? null : prev
-    );
-  };
-
-  const activeConversation = conversations.find((c) => c.id === activeConversationId) || null;
-
-  return (
-    <ChatContext.Provider
-      value={{
-        conversations,
-        activeConversationId,
-        activeConversation,
-        isTyping,
-        selectConversation,
-        sendMessage,
-        markAsRead,
-        removeConversation,
-      }}
-    >
-      {children}
-    </ChatContext.Provider>
-  );
-};
-
-export const useChat = () => {
+export function useChat() {
   const context = useContext(ChatContext);
-  if (!context) {
-    throw new Error('useChat must be used within a ChatProvider');
-  }
+  if (!context) throw new Error('useChat must be used within a ChatProvider');
   return context;
-};
+}
+
+export default ChatContext;

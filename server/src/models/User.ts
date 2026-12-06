@@ -13,7 +13,7 @@ const profileSchema = new Schema({
   bhk: String, bedroomType: String, bathroomType: String, furnishing: String,
   preferredCity: String, preferredLocality: String, minBudget: Number, maxBudget: Number, currency: { type: String, default: 'INR' }, moveInDate: String,
   preferredLocations: [{ placeId: String, label: String, city: String, region: String, country: String, currency: String, coordinates: { type: [Number], default: undefined } }],
-  location: { type: { type: String, enum: ['Point'] }, coordinates: { type: [Number] } },
+  location: { type: new Schema({ type: { type: String, enum: ['Point'], required: true }, coordinates: { type: [Number], required: true } }, { _id: false }), default: undefined },
 }, { _id: false, strict: true });
 
 const userSchema = new Schema({

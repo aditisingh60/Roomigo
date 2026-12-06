@@ -26,7 +26,8 @@ const MessageBubble = ({ message, isMe, participant }) => {
           }`}
         >
           {/* Message Text */}
-          <p className="break-words select-text">{message.text}</p>
+          {message.imageUrl && <img src={message.imageUrl} alt="Shared in chat" className="mb-2 max-h-64 max-w-full rounded-xl object-cover" />}
+          {message.text && <p className="break-words select-text">{message.text}</p>}
 
           {/* Timestamp and Delivery Status */}
           <div

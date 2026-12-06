@@ -77,7 +77,7 @@ const PropertyCard = ({
           onClick={onView}
           className="w-full text-xs uppercase tracking-wider"
         >
-          View Space
+          Plan This Home
         </Button>
       </div>
     </div>

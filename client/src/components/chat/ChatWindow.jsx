@@ -8,11 +8,14 @@ import {
 import MessageBubble from './MessageBubble';
 import MessageInput from './MessageInput';
 import ProfileModal from './ProfileModal';
+import HousePlan from './HousePlan';
 
 const ChatWindow = ({
   conversation,
   isTyping,
   onSendMessage,
+  onSendImage,
+  onTyping,
   onBack,
   isMobileView,
 }) => {
@@ -83,7 +86,7 @@ const ChatWindow = ({
             <div className="flex items-center gap-2 text-xs text-[#616E5E] truncate">
               <span className="text-[#556852] font-semibold flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#556852] animate-pulse" />
-                Online
+                {participant?.isOnline ? 'Online' : 'Offline'}
               </span>
               <span>•</span>
               <span className="truncate flex items-center gap-0.5">
@@ -106,6 +109,8 @@ const ChatWindow = ({
           </button>
         </div>
       </div>
+
+      {conversation.type === 'group' && conversation.listing && <HousePlan conversation={conversation} />}
 
       {/* Message History Feed */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
@@ -141,7 +146,7 @@ const ChatWindow = ({
       </div>
 
       {/* Bottom Message Input Bar */}
-      <MessageInput onSendMessage={onSendMessage} />
+      <MessageInput onSendMessage={(text) => onSendMessage(conversation.id, text)} onSendImage={(url) => onSendImage(conversation.id, url)} onTyping={onTyping} />
 
       {/* Matched User Profile Detail Modal */}
       <ProfileModal
