@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { LogIn, Lock, Mail, Home, ArrowRight, AlertCircle, Sparkles } from 'lucide-react';
+import { LogIn, Lock, Mail, Home, ArrowRight, AlertCircle } from 'lucide-react';
 import Button from '../components/common/Button';
 import { useAuth } from '../context/AuthContext';
 
@@ -13,12 +13,12 @@ const Login = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
-    const result = login(email, password);
+    const result = await login(email, password);
     setLoading(false);
 
     if (result.success) {
@@ -27,13 +27,6 @@ const Login = () => {
     } else {
       setError(result.error);
     }
-  };
-
-  // Quick fill helper for testing
-  const fillDemoAccount = () => {
-    setEmail('demo@roomigo.com');
-    setPassword('password123');
-    setError('');
   };
 
   return (
@@ -111,23 +104,6 @@ const Login = () => {
             </Button>
           </div>
         </form>
-
-        {/* Demo Account Quick-Fill Card */}
-        <div className="mt-6 p-3.5 bg-[#F0ECFF]/60 rounded-2xl border border-[#7056D8]/15 flex items-center justify-between gap-3">
-          <div className="text-xs text-[#252333] text-left">
-            <p className="font-bold flex items-center gap-1 text-[#7056D8]">
-              <Sparkles className="w-3.5 h-3.5" /> Demo Account
-            </p>
-            <p className="text-[11px] text-[#656377]">demo@roomigo.com / password123</p>
-          </div>
-          <button
-            type="button"
-            onClick={fillDemoAccount}
-            className="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#7056D8] text-white hover:bg-[#5d44c8] transition-colors cursor-pointer"
-          >
-            Auto Fill
-          </button>
-        </div>
 
         <p className="mt-8 text-center text-xs text-[#656377]">
           Don't have an account?{' '}

@@ -101,10 +101,14 @@ const Onboarding = () => {
     }
   };
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
-    updateProfile(formData);
-    navigate('/discover');
+    try {
+      await updateProfile(formData);
+      navigate('/discover');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Could not save your profile. Please try again.');
+    }
   };
 
   const stepTitles = [

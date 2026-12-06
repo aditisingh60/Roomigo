@@ -17,7 +17,7 @@ const Signup = () => {
   const { signup } = useAuth();
   const navigate = useNavigate();
 
-  const handleSignup = (e) => {
+  const handleSignup = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -27,7 +27,7 @@ const Signup = () => {
     }
 
     setLoading(true);
-    const result = signup({
+    const result = await signup({
       fullName: formData.fullName,
       email: formData.email,
       password: formData.password,
@@ -118,11 +118,12 @@ const Signup = () => {
               <input
                 type="password"
                 required
+                minLength={10}
                 value={formData.password}
                 onChange={(e) =>
                   setFormData({ ...formData, password: e.target.value })
                 }
-                placeholder="At least 6 characters"
+                placeholder="At least 10 characters"
                 className="w-full pl-10 pr-4 py-2.5 bg-[#FAF9F6] border border-slate-200 rounded-xl text-sm text-[#252333] focus:outline-none focus:ring-2 focus:ring-[#7056D8] focus:bg-white transition-all"
               />
             </div>
