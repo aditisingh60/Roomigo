@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef } from 'r
 import { initialConversations } from '../data/messages';
 import { useMatch } from './MatchContext';
 
-const ChatContext = createContext<any>(null);
+const ChatContext = createContext(null);
 
 // Helper to format current time like "10:45 AM"
 const formatCurrentTime = () => {
